@@ -107,6 +107,16 @@ http://127.0.0.1:5000
 
 ---
 
+
+## ☁️ AWS EC2 Deployment Notes
+
+* **Recommended OS:** Ubuntu Server **24.04 LTS**
+* **Avoid using Ubuntu 26.xx** for this project, as some Python libraries (such as `faiss-cpu`, `torch`, and other ML dependencies) may have compatibility issues or require additional troubleshooting.
+* Ensure Python 3.10+ and `pip` are installed before installing the project dependencies.
+* Clone the repository, create a virtual environment, install the requirements, add your `.env` file with the Gemini API key, and then start the Flask application.
+
+Using **Ubuntu 24.04 LTS** provides the most stable experience for deploying this project on AWS EC2.
+
 ## 📌 How It Works
 
 1. User enters a question.
@@ -116,6 +126,7 @@ http://127.0.0.1:5000
 5. Gemini generates an answer using only the retrieved context.
 
 ---
+
 
 ## 📄 License
 
