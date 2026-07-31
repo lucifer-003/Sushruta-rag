@@ -132,6 +132,31 @@ This allows the application to accept external connections and disables debug mo
 
 > **Recommended:** Use **Ubuntu Server 24.04 LTS** on AWS EC2 for better compatibility with the project's Python and machine learning dependencies. Ubuntu 26.xx may require additional dependency troubleshooting.
 
+## Restarting the AWS EC2 Instance
+
+If you stop and start your EC2 instance, reconnect and run the following commands to start the application again:
+
+```bash
+# Go to the project directory
+cd ~/Sushruta-rag
+
+# Activate the virtual environment
+source venv/bin/activate
+
+# Verify the project files (optional)
+ls -la
+
+# Run the Flask application
+python3 app.py
+```
+
+> **Note:** If you do not have an Elastic IP attached to your EC2 instance, the public IP address will change after every stop/start. Update the IP address you use to access the application in your browser.
+
+Open the application in your browser:
+
+```
+http://<EC2_PUBLIC_IP>:5000
+```
 
 ## 📌 How It Works
 
