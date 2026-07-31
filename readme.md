@@ -108,14 +108,30 @@ http://127.0.0.1:5000
 ---
 
 
-## ☁️ AWS EC2 Deployment Notes
+## ☁️ AWS EC2 Deployment
 
-* **Recommended OS:** Ubuntu Server **24.04 LTS**
-* **Avoid using Ubuntu 26.xx** for this project, as some Python libraries (such as `faiss-cpu`, `torch`, and other ML dependencies) may have compatibility issues or require additional troubleshooting.
-* Ensure Python 3.10+ and `pip` are installed before installing the project dependencies.
-* Clone the repository, create a virtual environment, install the requirements, add your `.env` file with the Gemini API key, and then start the Flask application.
+### Local Development
 
-Using **Ubuntu 24.04 LTS** provides the most stable experience for deploying this project on AWS EC2.
+For local development, the application can be run with:
+
+```python
+if __name__ == "__main__":
+    app.run(debug=True)
+```
+
+### AWS EC2 (Ubuntu 24.04 LTS)
+
+Before deploying to AWS EC2, update the Flask run configuration to:
+
+```python
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5000, debug=False)
+```
+
+This allows the application to accept external connections and disables debug mode for production.
+
+> **Recommended:** Use **Ubuntu Server 24.04 LTS** on AWS EC2 for better compatibility with the project's Python and machine learning dependencies. Ubuntu 26.xx may require additional dependency troubleshooting.
+
 
 ## 📌 How It Works
 
