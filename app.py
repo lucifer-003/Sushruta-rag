@@ -1,8 +1,16 @@
 import os
+import sys
 from flask import Flask, render_template, request, jsonify
-from scripts.rag import ask
 
 app = Flask(__name__)
+
+# Lazy/safe import of RAG ask function
+try:
+    from scripts.rag import ask
+except Exception as e:
+    print(f"Error loading RAG module: {e}", file=sys.stderr)
+    def ask(query):
+        return f"System initialization error: {e}"
 
 @app.route("/")
 def home():
@@ -10,15 +18,21 @@ def home():
 
 @app.route("/ask", methods=["POST"])
 def get_answer():
-    data = request.get_json()
+    try:
+        data = request.get_json(silent=True) or {}
+        question = data.get("question")
+        if not question:
+            return jsonify({"answer": "Please provide a valid question."}), 200
 
-    question = data.get("question")
-
-    answer = ask(question)
-
-    return jsonify({
-        "answer": answer
-    })
+        answer = ask(question)
+        return jsonify({
+            "answer": answer
+        })
+    except Exception as e:
+        print(f"Error in /ask route: {e}", file=sys.stderr)
+        return jsonify({
+            "answer": f"An error occurred while processing your request: {str(e)}"
+        }), 200
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))

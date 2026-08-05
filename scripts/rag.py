@@ -9,13 +9,20 @@ from sentence_transformers import SentenceTransformer
 
 # Load Gemini
 load_dotenv()
-genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
-gemini = genai.GenerativeModel("gemini-flash-latest")
 
-# OpenRouter fallback configuration
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
+GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+
+if GEMINI_API_KEY:
+    genai.configure(api_key=GEMINI_API_KEY)
+    gemini = genai.GenerativeModel("gemini-flash-latest")
+else:
+    gemini = None
 
 def call_openrouter(prompt):
+    if not OPENROUTER_API_KEY:
+        raise ValueError("OPENROUTER_API_KEY is not configured")
     headers = {
         "Authorization": f"Bearer {OPENROUTER_API_KEY}",
         "HTTP-Referer": os.getenv("YOUR_SITE_URL", "http://localhost:5000"),
@@ -35,16 +42,15 @@ def call_openrouter(prompt):
         "https://openrouter.ai/api/v1/chat/completions",
         headers=headers,
         json=payload,
-        timeout=30
+        timeout=15
     )
     response.raise_for_status()
     data = response.json()
     return data["choices"][0]["message"]["content"]
 
-# Groq fallback configuration
-GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-
 def call_groq(prompt):
+    if not GROQ_API_KEY:
+        raise ValueError("GROQ_API_KEY is not configured")
     headers = {
         "Authorization": f"Bearer {GROQ_API_KEY}",
         "Content-Type": "application/json",
@@ -62,7 +68,7 @@ def call_groq(prompt):
         "https://api.groq.com/openai/v1/chat/completions",
         headers=headers,
         json=payload,
-        timeout=30
+        timeout=15
     )
     response.raise_for_status()
     data = response.json()
