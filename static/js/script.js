@@ -1,6 +1,19 @@
 (() => {
   'use strict';
 
+  /* ---------- Cross-browser viewport height fix ----------
+     iOS Safari (and some Android browsers) resize the visual viewport
+     as the address bar / toolbar shows or hides, which makes 100vh
+     taller than the visible area. We measure the real viewport height
+     and expose it as --vh; style.css uses calc(var(--vh, 1vh) * 100)
+     as a fallback for browsers that don't yet support 100dvh. */
+  function setViewportHeight() {
+    document.documentElement.style.setProperty('--vh', `${window.innerHeight * 0.01}px`);
+  }
+  setViewportHeight();
+  window.addEventListener('resize', setViewportHeight);
+  window.addEventListener('orientationchange', setViewportHeight);
+
   /* ---------- Element refs ---------- */
   const chatScroll     = document.getElementById('chatScroll');
   const messagesEl     = document.getElementById('messages');
@@ -16,7 +29,15 @@
   const themeLabel      = document.getElementById('themeLabel');
   const sidebar         = document.getElementById('sidebar');
   const sidebarCollapse = document.getElementById('sidebarCollapse');
+  const sidebarScrim    = document.getElementById('sidebarScrim');
   const suggestionChips = document.querySelectorAll('.suggestion-chip');
+
+  /* Mirrors the ≤767px breakpoint in style.css where the sidebar becomes
+     an off-canvas drawer instead of a permanent side-by-side panel. */
+  const MOBILE_QUERY = '(max-width: 767px)';
+  function isMobileLayout() {
+    return window.matchMedia(MOBILE_QUERY).matches;
+  }
 
   /* ---------- State ---------- */
   const STORAGE_THEME   = 'sushrutaAI.theme';
@@ -37,6 +58,22 @@
     renderHistory();
     bindEvents();
     autoResizeTextarea();
+
+    // On phones the sidebar is an overlay drawer, so start with it closed
+    // (matching ChatGPT's mobile behavior) instead of covering the chat.
+    setSidebarOpen(!isMobileLayout());
+  }
+
+  /* ---------- Sidebar open/close (single source of truth) ---------- */
+  function setSidebarOpen(isOpen) {
+    sidebar.classList.toggle('collapsed', !isOpen);
+    sidebarCollapse.classList.toggle('collapsed', !isOpen);
+    if (sidebarScrim) {
+      sidebarScrim.classList.toggle('visible', isOpen && isMobileLayout());
+    }
+  }
+  function closeSidebarIfMobile() {
+    if (isMobileLayout()) setSidebarOpen(false);
   }
 
   /* ---------- Theme ---------- */
@@ -50,6 +87,11 @@
     document.body.setAttribute('data-theme', theme);
     themeLabel.textContent = theme === 'dark' ? 'Dark Mode' : 'Light Mode';
     localStorage.setItem(STORAGE_THEME, theme);
+
+    const themeColorMeta = document.getElementById('themeColorMeta');
+    if (themeColorMeta) {
+      themeColorMeta.setAttribute('content', theme === 'dark' ? '#111827' : '#F5F1E8');
+    }
   }
 
   function toggleTheme() {
@@ -82,6 +124,7 @@
     saveSessions();
     renderHistory();
     clearChatUI();
+    closeSidebarIfMobile();
   }
 
   function setActiveSession(id) {
@@ -94,6 +137,7 @@
       scrollToBottom();
     }
     renderHistory();
+    closeSidebarIfMobile();
   }
 
   function getActiveSession() {
@@ -159,12 +203,39 @@
 
     const bubble = document.createElement('div');
     bubble.className = 'message-bubble';
-    bubble.textContent = text;
+    
+    if (role === 'bot') {
+      if (typeof window.marked !== 'undefined' && typeof window.marked.parse === 'function') {
+        bubble.innerHTML = window.marked.parse(text);
+      } else {
+        bubble.innerHTML = formatMarkdownFallback(text);
+      }
+    } else {
+      bubble.textContent = text;
+    }
 
     wrap.appendChild(avatar);
     wrap.appendChild(bubble);
     messagesEl.appendChild(wrap);
     return wrap;
+  }
+
+  function formatMarkdownFallback(text) {
+    return text
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/^######\s*(.*$)/gim, '<h6>$1</h6>')
+      .replace(/^#####\s*(.*$)/gim, '<h5>$1</h5>')
+      .replace(/^####\s*(.*$)/gim, '<h4>$1</h4>')
+      .replace(/^###\s*(.*$)/gim, '<h3>$1</h3>')
+      .replace(/^##\s*(.*$)/gim, '<h2>$1</h2>')
+      .replace(/^#\s*(.*$)/gim, '<h1>$1</h1>')
+      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(.*?)\*/g, '<em>$1</em>')
+      .replace(/^\*\s+(.*$)/gim, '• $1')
+      .replace(/^-\s+(.*$)/gim, '• $1')
+      .replace(/\n\n/g, '<br><br>');
   }
 
   function scrollToBottom() {
@@ -248,7 +319,10 @@
     });
 
     questionInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.shiftKey) {
+      // e.isComposing / keyCode 229 guards against IME composition (common on
+      // Android/Samsung Internet virtual keyboards) so Enter doesn't submit
+      // while the user is still selecting a candidate word.
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
         e.preventDefault();
         sendQuestion(questionInput.value);
       }
@@ -261,9 +335,12 @@
     themeToggle.addEventListener('click', toggleTheme);
 
     sidebarCollapse.addEventListener('click', () => {
-      sidebar.classList.toggle('collapsed');
-      sidebarCollapse.classList.toggle('collapsed');
+      setSidebarOpen(sidebar.classList.contains('collapsed'));
     });
+
+    if (sidebarScrim) {
+      sidebarScrim.addEventListener('click', () => setSidebarOpen(false));
+    }
 
     suggestionChips.forEach(chip => {
       chip.addEventListener('click', () => {
@@ -273,4 +350,4 @@
   }
 
   document.addEventListener('DOMContentLoaded', init);
-})();   
+})(); 

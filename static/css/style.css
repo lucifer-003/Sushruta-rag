@@ -1,6 +1,9 @@
 /* =========================================================
    Sushruta AI — Stylesheet
    Ancient knowledge, modern intelligence.
+   Fully responsive (320px -> 1440px+) and cross-browser tested
+   for Safari (iOS/macOS), Chrome, Edge, Firefox, and Samsung
+   Internet. Browser-specific fixes are called out in comments.
    ========================================================= */
 
 :root{
@@ -56,20 +59,54 @@
   --shadow-lg: 0 14px 40px rgba(0,0,0,0.45);
 }
 
-*, *::before, *::after{ box-sizing: border-box; }
+/* =========================================================
+   Global reset & cross-browser base
+   ========================================================= */
+
+*, *::before, *::after{
+  box-sizing: border-box;
+  /* Chrome Android / Samsung Internet paint a gray/blue flash on tap by
+     default; we remove it in favor of our own :active/:hover states. */
+  -webkit-tap-highlight-color: transparent;
+}
+
+html{
+  height: 100%;
+  /* Prevents Safari/Chrome on iOS from auto-inflating font sizes when the
+     device rotates from portrait to landscape. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
 
 html, body{
-  height: 100%;
   margin: 0;
+  /* Belt-and-braces guard against any element accidentally forcing
+     horizontal scroll on any screen size. */
+  overflow-x: hidden;
+  max-width: 100%;
 }
 
 body{
+  /* Three-layer viewport height fallback, widest support first:
+     1) 100vh            - universal baseline
+     2) calc(var(--vh))  - JS-measured true height, fixes iOS Safari's
+                            address-bar show/hide resizing the viewport
+     3) 100dvh           - modern browsers' native dynamic viewport unit
+     Each line overrides the previous one only where it is supported. */
+  height: 100vh;
+  height: calc(var(--vh, 1vh) * 100);
+  height: 100dvh;
+
   font-family: var(--font-body);
   background: var(--bg);
   color: var(--text-primary);
   overflow: hidden;
-  transition: background 0.4s ease, color 0.4s ease;
   position: relative;
+  transition: background 0.4s ease, color 0.4s ease;
+
+  /* Consistent text rendering weight between Chrome/Edge and Safari/Firefox */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 ::selection{
@@ -77,7 +114,8 @@ body{
   color: var(--bg);
 }
 
-/* Scrollbars */
+/* Scrollbars: Firefox uses scrollbar-width/-color, WebKit/Blink browsers
+   (Chrome, Edge, Safari, Samsung Internet) use the ::-webkit- pseudo-elements */
 *{
   scrollbar-width: thin;
   scrollbar-color: var(--border-strong) transparent;
@@ -86,8 +124,45 @@ body{
 *::-webkit-scrollbar-thumb{ background: var(--border-strong); border-radius: 10px; }
 *::-webkit-scrollbar-track{ background: transparent; }
 
+/* Safari and Firefox draw their own bevel/appearance on native form
+   controls. Resetting appearance keeps buttons and textareas visually
+   identical across every browser instead of relying on OS-level chrome. */
+button, input, textarea{
+  font-family: inherit;
+  color: inherit;
+  -webkit-appearance: none;
+  appearance: none;
+}
+button{
+  /* Removes the ~300ms tap delay some older mobile browsers still add
+     before firing a click, waiting to see if it becomes a double-tap. */
+  touch-action: manipulation;
+}
+
+/* Visible keyboard-focus ring for accessibility. Mouse/touch taps don't
+   trigger :focus-visible in modern browsers, so this never affects the
+   visual design for pointer users. The question textarea is deliberately
+   excluded — .input-form:focus-within already highlights the whole pill,
+   so an extra outline on the textarea itself only produced a mismatched
+   rectangle inside the rounded input (the "box while typing" look). */
+button:focus-visible,
+.history-item:focus-visible,
+.suggestion-chip:focus-visible{
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+/* Fallback for older Safari/Firefox versions without :focus-visible support */
+@supports not selector(:focus-visible){
+  button:focus{
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+  }
+}
+
 /* =========================================================
-   Manuscript backdrop — decorative only, always behind content
+   Decorative backdrop — manuscript scan + parchment texture
+   Always decorative, always behind content, never intercepts clicks.
    ========================================================= */
 .manuscript-backdrop{
   position: fixed;
@@ -123,21 +198,15 @@ body{
   background-repeat: no-repeat;
   opacity: 0.06;
   filter: blur(3px);
+  mix-blend-mode: multiply;
   transform: translate(-50%, -50%) translateY(0) rotate(0deg);
   animation: manuscriptDrift 34s ease-in-out infinite;
   will-change: transform;
-}
-[data-theme="dark"]{
-  /* dark backgrounds need the scan to sit a touch lighter so it doesn't read as a smudge */
-  --manuscript-dark-mix: 1;
 }
 [data-theme="dark"] .manuscript-page{
   opacity: 0.05;
   mix-blend-mode: soft-light;
   filter: blur(3px) brightness(1.4);
-}
-body:not([data-theme="dark"]) .manuscript-page{
-  mix-blend-mode: multiply;
 }
 
 @keyframes manuscriptDrift{
@@ -159,13 +228,7 @@ body:not([data-theme="dark"]) .manuscript-page{
   background-image: repeating-linear-gradient(68deg, rgba(196,154,108,0.025) 0px, rgba(196,154,108,0.025) 1px, transparent 1px, transparent 3px);
 }
 
-@media (prefers-reduced-motion: reduce){
-  .manuscript-page{ animation: none; transform: translate(-50%, -50%) rotate(-0.5deg); }
-}
-
-/* =========================================================
-   Ambient parchment texture — subtle, slow, non-flashy
-   ========================================================= */
+/* Ambient parchment texture veil — subtle, slow, non-flashy */
 .parchment-veil{
   position: fixed;
   inset: 0;
@@ -189,7 +252,10 @@ body:not([data-theme="dark"]) .manuscript-page{
   0%   { background-position: 0px 0px, 0px 0px, 0 0; }
   100% { background-position: 30px 20px, -20px -30px, 12px 0; }
 }
+
+/* Respect users who've asked their OS/browser to reduce motion */
 @media (prefers-reduced-motion: reduce){
+  .manuscript-page{ animation: none; transform: translate(-50%, -50%) rotate(-0.5deg); }
   .parchment-veil{ animation: none; }
 }
 
@@ -200,24 +266,39 @@ body:not([data-theme="dark"]) .manuscript-page{
   position: relative;
   z-index: 1;
   display: flex;
+
+  /* width:100% rather than 100vw — 100vw includes the browser scrollbar's
+     width on Windows (Chrome/Edge/Firefox), which was causing a persistent
+     horizontal overflow/scrollbar on desktop. */
+  width: 100%;
+
   height: 100vh;
-  width: 100vw;
+  height: calc(var(--vh, 1vh) * 100);
+  height: 100dvh;
 }
 
 /* ===== Sidebar ===== */
 .sidebar{
-  width: var(--sidebar-w);
+  /* min() caps the sidebar so it can never exceed the viewport on very
+     narrow phones (down to 320px) even before the mobile overlay
+     breakpoint kicks in. */
+  width: min(var(--sidebar-w), 85vw);
   flex-shrink: 0;
   background: var(--card);
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  padding: 22px 18px;
   gap: 20px;
+
+  /* env(safe-area-inset-*) pads around the iPhone notch / Dynamic Island
+     and the rounded-corner status bar area; max() keeps our normal
+     padding on every device that doesn't need it (env() resolves to 0). */
+  padding: max(22px, env(safe-area-inset-top)) 18px 22px max(18px, env(safe-area-inset-left));
+
   transition: margin-left 0.35s cubic-bezier(.4,0,.2,1), background 0.4s ease, border-color 0.4s ease;
 }
 .sidebar.collapsed{
-  margin-left: calc(-1 * var(--sidebar-w));
+  margin-left: calc(-1 * min(var(--sidebar-w), 85vw));
 }
 
 .sidebar-top{
@@ -246,7 +327,7 @@ body:not([data-theme="dark"]) .manuscript-page{
   border: 1px solid var(--border-strong);
 }
 .brand-mark svg{ width: 22px; height: 22px; }
-.brand-text{ display: flex; flex-direction: column; line-height: 1.15; }
+.brand-text{ display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
 .brand-name{
   font-family: var(--font-display);
   font-weight: 600;
@@ -307,6 +388,12 @@ body:not([data-theme="dark"]) .manuscript-page{
   display: flex;
   flex-direction: column;
   gap: 4px;
+
+  /* iOS Safari momentum ("inertial") scrolling for the history panel */
+  -webkit-overflow-scrolling: touch;
+  /* Stops scrolling the (short) history list from "chaining" into and
+     scrolling the page behind it, in Chrome/Edge/Firefox too */
+  overscroll-behavior: contain;
 }
 .history-item{
   padding: 9px 12px;
@@ -394,13 +481,15 @@ body:not([data-theme="dark"]) .manuscript-page{
 }
 [data-theme="dark"] .theme-toggle-knob{ left: 20px; }
 
-/* Sidebar collapse handle */
+/* Sidebar collapse handle — always sits as a small "tab" on the sidebar's
+   own right edge (matching the sidebar's actual, possibly-capped width),
+   so it never collides with the brand icon inside the sidebar. */
 .sidebar-collapse{
   position: absolute;
-  top: 20px;
-  left: calc(var(--sidebar-w) - 14px);
-  width: 28px;
-  height: 28px;
+  top: max(20px, env(safe-area-inset-top));
+  left: calc(min(var(--sidebar-w), 85vw) - (var(--collapse-btn-size, 28px) / 2));
+  width: var(--collapse-btn-size, 28px);
+  height: var(--collapse-btn-size, 28px);
   border-radius: 50%;
   background: var(--card);
   border: 1px solid var(--border-strong);
@@ -409,15 +498,31 @@ body:not([data-theme="dark"]) .manuscript-page{
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  z-index: 5;
+  z-index: 21;
   box-shadow: var(--shadow-sm);
   transition: left 0.35s cubic-bezier(.4,0,.2,1), transform 0.2s ease, background 0.2s ease;
 }
 .sidebar-collapse svg{ width: 14px; height: 14px; }
 .sidebar-collapse:hover{ background: var(--bg); }
 .sidebar-collapse.collapsed{
-  left: 6px;
+  left: max(6px, env(safe-area-inset-left));
   transform: rotate(180deg);
+}
+
+/* Dimmed backdrop behind the mobile drawer — tap it to close, same as
+   ChatGPT's mobile sidebar. Inert and invisible on desktop. */
+.sidebar-scrim{
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  background: rgba(20, 14, 8, 0.4);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.25s ease, visibility 0.25s ease;
+}
+.sidebar-scrim.visible{
+  opacity: 1;
+  visibility: visible;
 }
 
 /* ===== Main ===== */
@@ -426,7 +531,10 @@ body:not([data-theme="dark"]) .manuscript-page{
   display: flex;
   flex-direction: column;
   min-width: 0;
-  height: 100vh;
+  /* min-height:0 (not height:100vh) — lets this flex child size itself
+     from its flex-basis instead of fighting .app's own height, which was
+     causing content to get cropped inside iOS Safari's resizing viewport. */
+  min-height: 0;
 }
 
 .main-header{
@@ -434,9 +542,9 @@ body:not([data-theme="dark"]) .manuscript-page{
   align-items: center;
   justify-content: center;
   gap: 18px;
-  padding: 30px 20px 18px;
   text-align: center;
   flex-shrink: 0;
+  padding: max(30px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 18px max(20px, env(safe-area-inset-left));
 }
 .ornament{
   font-size: 13px;
@@ -444,10 +552,12 @@ body:not([data-theme="dark"]) .manuscript-page{
   opacity: 0.55;
   letter-spacing: 0.2em;
 }
-.header-copy{ display: flex; flex-direction: column; gap: 6px; }
+.header-copy{ display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .main-title{
+  /* clamp(min, preferred, max) scales the headline smoothly across every
+     screen size instead of jumping abruptly at each breakpoint. */
   font-family: var(--font-display);
-  font-size: 30px;
+  font-size: clamp(22px, 5vw, 30px);
   font-weight: 600;
   letter-spacing: 0.03em;
   margin: 0;
@@ -458,7 +568,7 @@ body:not([data-theme="dark"]) .manuscript-page{
 }
 .main-subtitle{
   margin: 0;
-  font-size: 14px;
+  font-size: clamp(12px, 2.6vw, 14px);
   color: var(--text-secondary);
   letter-spacing: 0.01em;
 }
@@ -475,9 +585,13 @@ body:not([data-theme="dark"]) .manuscript-page{
   max-width: 780px;
   height: 100%;
   overflow-y: auto;
-  padding: 10px 24px 30px;
+  padding: 10px max(24px, env(safe-area-inset-right)) 30px max(24px, env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
+
+  /* iOS Safari momentum scrolling for the main chat pane */
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
 }
 
 /* Welcome state */
@@ -500,7 +614,7 @@ body:not([data-theme="dark"]) .manuscript-page{
 .welcome-glyph svg{ width: 100%; height: 100%; }
 .welcome-text{
   color: var(--text-secondary);
-  font-size: 15px;
+  font-size: clamp(13.5px, 3.4vw, 15px);
   max-width: 420px;
   line-height: 1.55;
   margin: 0;
@@ -540,6 +654,10 @@ body:not([data-theme="dark"]) .manuscript-page{
   display: flex;
   gap: 12px;
   max-width: 100%;
+  /* min-width:0 overrides the flex default (min-width:auto), which was
+     letting long unbroken text push the bubble past its max-width and
+     force horizontal scroll — a common cross-browser flexbox gotcha. */
+  min-width: 0;
   animation: fadeInUp 0.35s ease;
 }
 .message.user{
@@ -567,14 +685,16 @@ body:not([data-theme="dark"]) .manuscript-page{
 .message-avatar svg{ width: 17px; height: 17px; }
 
 .message-bubble{
-  padding: 13px 17px;
+  padding: 15px 19px;
   border-radius: var(--radius-md);
-  font-size: 14.5px;
+  font-size: clamp(13.5px, 3.2vw, 14.5px);
   line-height: 1.6;
-  max-width: 78%;
+  max-width: 82%;
+  min-width: 0;
   box-shadow: var(--shadow-sm);
   word-wrap: break-word;
-  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: break-word;
 }
 .message.bot .message-bubble{
   background: var(--bot-bubble);
@@ -586,9 +706,42 @@ body:not([data-theme="dark"]) .manuscript-page{
   background: var(--user-bubble);
   color: var(--user-bubble-text);
   border-top-right-radius: 4px;
+  white-space: pre-wrap;
 }
 
-/* Typing indicator */
+/* Markdown typography inside bot bubbles */
+.message-bubble h1,
+.message-bubble h2,
+.message-bubble h3,
+.message-bubble h4 {
+  font-family: var(--font-display);
+  color: var(--accent);
+  margin: 14px 0 6px 0;
+  line-height: 1.35;
+}
+.message-bubble h1:first-child,
+.message-bubble h2:first-child,
+.message-bubble h3:first-child,
+.message-bubble h4:first-child {
+  margin-top: 0;
+}
+.message-bubble h3 { font-size: 16px; font-weight: 600; letter-spacing: 0.02em; }
+.message-bubble h4 { font-size: 14.5px; font-weight: 600; }
+.message-bubble p { margin: 6px 0 10px 0; }
+.message-bubble p:last-child { margin-bottom: 0; }
+.message-bubble ul, .message-bubble ol {
+  margin: 6px 0 10px 0;
+  padding-left: 20px;
+}
+.message-bubble li {
+  margin-bottom: 5px;
+}
+.message-bubble strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+/* Typing indicator — hidden by default, toggled via [hidden] from script.js */
 .typing-indicator{
   display: flex;
   align-items: center;
@@ -643,11 +796,13 @@ body:not([data-theme="dark"]) .manuscript-page{
 /* ===== Input Bar ===== */
 .input-bar{
   flex-shrink: 0;
-  padding: 12px 24px 20px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
+  /* safe-area-inset-bottom keeps the input clear of the iPhone home
+     indicator bar in both portrait and landscape */
+  padding: 12px max(24px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
 }
 .input-form{
   width: 100%;
@@ -668,6 +823,7 @@ body:not([data-theme="dark"]) .manuscript-page{
 }
 .question-input{
   flex: 1;
+  min-width: 0;
   resize: none;
   border: none;
   outline: none;
@@ -708,7 +864,9 @@ body:not([data-theme="dark"]) .manuscript-page{
   margin: 0;
 }
 
-/* ===== Animations ===== */
+/* =========================================================
+   Animations
+   ========================================================= */
 @keyframes fadeIn{
   from{ opacity: 0; }
   to{ opacity: 1; }
@@ -722,43 +880,76 @@ body:not([data-theme="dark"]) .manuscript-page{
   30%{ transform: scale(1.4); opacity: 1; }
 }
 
-/* ===== Responsive ===== */
-@media (max-width: 900px){
-  :root{ --sidebar-w: 240px; }
-  .main-title{ font-size: 26px; }
+/* =========================================================
+   Responsive breakpoints
+   320–480px    Mobile phones
+   481–767px    Large phones (sidebar becomes an off-canvas overlay)
+   768–1024px   Tablets
+   1025–1440px  Laptops (base styles above are optimized for this range)
+   1441px+      Large monitors
+   ========================================================= */
+
+/* Large monitors: a little more breathing room instead of stretching
+   the 780px reading column too thin */
+@media (min-width: 1441px){
+  :root{ --sidebar-w: 300px; }
+  .chat-scroll{ max-width: 860px; }
+  .input-form, .input-hint{ max-width: 860px; }
 }
 
-@media (max-width: 720px){
+/* Tablets: narrower sidebar, same two-pane layout */
+@media (max-width: 1024px){
+  :root{ --sidebar-w: 240px; }
+}
+
+/* Large phones and small tablets in portrait: sidebar becomes a
+   fixed off-canvas overlay instead of squeezing the chat column */
+@media (max-width: 767px){
   .sidebar{
     position: fixed;
     z-index: 20;
     height: 100vh;
+    height: calc(var(--vh, 1vh) * 100);
+    height: 100dvh;
     box-shadow: var(--shadow-lg);
   }
   .sidebar:not(.collapsed){
     margin-left: 0;
   }
   .sidebar.collapsed{
-    margin-left: calc(-1 * var(--sidebar-w));
+    margin-left: calc(-1 * min(var(--sidebar-w), 85vw));
   }
-  .sidebar-collapse{
-    top: 16px;
-    left: 10px;
-  }
-  .sidebar-collapse.collapsed{
-    left: 10px;
-    transform: none;
-  }
-  .main-header{ padding: 64px 16px 14px; }
+
+  .main-header{ padding: max(64px, calc(env(safe-area-inset-top) + 54px)) 16px 14px; }
   .ornament{ display: none; }
   .message-bubble{ max-width: 88%; }
-  .chat-scroll{ padding: 10px 14px 20px; }
-  .input-bar{ padding: 10px 14px 16px; }
+  .chat-scroll{ padding-left: 14px; padding-right: 14px; }
+  .input-bar{
+    padding-left: max(14px, env(safe-area-inset-left));
+    padding-right: max(14px, env(safe-area-inset-right));
+  }
+
+  /* iOS Safari zooms the whole page when a focused input's font size is
+     below 16px. 14.5px was triggering it; 16px only applies on mobile so
+     desktop typography is unaffected. */
+  .question-input{ font-size: 16px; }
 }
 
+/* Mobile phones */
 @media (max-width: 480px){
-  .main-title{ font-size: 22px; }
-  .main-subtitle{ font-size: 12.5px; }
   .suggestion-row{ flex-direction: column; align-items: stretch; }
-  .suggestion-chip{ text-align: center; }  
+  .suggestion-chip{ text-align: center; }
+}
+
+/* Touch devices of any screen size (phones, tablets, touchscreen
+   laptops): enforce the WCAG 2.5.5 minimum 44x44px touch target.
+   (hover:none)+(pointer:coarse) targets touch input specifically, so
+   mouse/trackpad users on the same breakpoints keep the original sizing. */
+@media (hover: none) and (pointer: coarse){
+  :root{ --collapse-btn-size: 44px; }
+  .send-btn{ width: 44px; height: 44px; }
+  .new-chat-btn{ min-height: 44px; }
+  .theme-toggle{ min-height: 44px; }
+  .history-item{ min-height: 44px; display: flex; align-items: center; touch-action: manipulation; }
+  .suggestion-chip{ min-height: 44px; display: inline-flex; align-items: center; touch-action: manipulation; }
 }
