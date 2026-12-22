@@ -2,10 +2,13 @@ import json
 import os
 import requests
 
+# Vercel only allows writing to /tmp, so the Hugging Face cache goes there.
+os.environ["HF_HOME"] = "/tmp/hf"
+
 import faiss
+import numpy as np
 from dotenv import load_dotenv
-import google.generativeai as genai
-from sentence_transformers import SentenceTransformer
+from fastembed import TextEmbedding
 
 # Load Gemini
 load_dotenv()
@@ -14,11 +17,18 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 
-if GEMINI_API_KEY:
-    genai.configure(api_key=GEMINI_API_KEY)
-    gemini = genai.GenerativeModel("gemini-flash-latest")
-else:
-    gemini = None
+def call_gemini(prompt):
+    if not GEMINI_API_KEY:
+        raise ValueError("GEMINI_API_KEY is not configured")
+    response = requests.post(
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent",
+        headers={"x-goog-api-key": GEMINI_API_KEY},
+        json={"contents": [{"parts": [{"text": prompt}]}]},
+        timeout=60,
+    )
+    response.raise_for_status()
+    parts = response.json()["candidates"][0]["content"]["parts"]
+    return "".join(p.get("text", "") for p in parts)
 
 def call_openrouter(prompt):
     if not OPENROUTER_API_KEY:
@@ -75,22 +85,21 @@ def call_groq(prompt):
     return data["choices"][0]["message"]["content"]
 
 # Load data
-with open("data/chunks.json", "r", encoding="utf-8") as f:
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+with open(os.path.join(BASE_DIR, "data", "chunks.json"), "r", encoding="utf-8") as f:
     chunks = json.load(f)
 
-# Load embedding model
-model = SentenceTransformer("BAAI/bge-small-en-v1.5")
+# Load embedding model (ONNX build of the same BGE model, no PyTorch needed).
+# Vercel only allows writing to /tmp, so the model is cached there.
+model = TextEmbedding("BAAI/bge-small-en-v1.5", cache_dir="/tmp/fastembed")
 
 # Load FAISS index
-index = faiss.read_index("data/sushruta.index")
+index = faiss.read_index(os.path.join(BASE_DIR, "data", "sushruta.index"))
 
 
 def ask(query):
     # Convert question to embedding
-    query_embedding = model.encode(
-        [query],
-        convert_to_numpy=True
-    )
+    query_embedding = np.array(list(model.embed([query])), dtype="float32")
 
     # Normalize
     faiss.normalize_L2(query_embedding)
@@ -172,8 +181,7 @@ User Question:
 
     # Gemini response with Groq & OpenRouter fallbacks
     try:
-        response = gemini.generate_content(prompt)
-        return response.text
+        return call_gemini(prompt)
     except Exception as e:
         print(f"Gemini Error: {e}. Falling back to Groq API...")
         try:
