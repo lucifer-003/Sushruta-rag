@@ -17,18 +17,34 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 
+# Tried in order. Flash-Lite is first because it is faster and its free daily
+# limit is much higher than Flash's.
+GEMINI_MODELS = ["gemini-flash-lite-latest", "gemini-flash-latest"]
+
+
 def call_gemini(prompt):
     if not GEMINI_API_KEY:
         raise ValueError("GEMINI_API_KEY is not configured")
-    response = requests.post(
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent",
-        headers={"x-goog-api-key": GEMINI_API_KEY},
-        json={"contents": [{"parts": [{"text": prompt}]}]},
-        timeout=60,
-    )
-    response.raise_for_status()
-    parts = response.json()["candidates"][0]["content"]["parts"]
-    return "".join(p.get("text", "") for p in parts)
+    errors = []
+    for name in GEMINI_MODELS:
+        try:
+            response = requests.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{name}:generateContent",
+                headers={"x-goog-api-key": GEMINI_API_KEY},
+                json={"contents": [{"parts": [{"text": prompt}]}]},
+                timeout=30,
+            )
+            if not response.ok:
+                errors.append(f"{name}: HTTP {response.status_code} {response.text[:200]}")
+                continue
+            parts = response.json()["candidates"][0]["content"]["parts"]
+            text = "".join(p.get("text", "") for p in parts).strip()
+            if text:
+                return text
+            errors.append(f"{name}: empty answer")
+        except (requests.RequestException, KeyError, IndexError, ValueError) as err:
+            errors.append(f"{name}: {type(err).__name__}")
+    raise RuntimeError(" | ".join(errors))
 
 def call_openrouter(prompt):
     if not OPENROUTER_API_KEY:
@@ -66,7 +82,7 @@ def call_groq(prompt):
         "Content-Type": "application/json",
     }
     payload = {
-        "model": "llama-3.3-70b-versatile",
+        "model": "openai/gpt-oss-120b",
         "messages": [
             {
                 "role": "user",
@@ -193,7 +209,8 @@ User Question:
             except Exception as openrouter_err:
                 print(f"OpenRouter Error: {openrouter_err}")
                 return (
-                    "Gemini, Groq, and OpenRouter APIs are currently unavailable or quota exceeded.\n\n"
-                    "Retrieved Context:\n\n"
-                    + context
+                    "The AI service is busy right now, so I can't write a full answer. "
+                    "Please try again in a minute.\n\n"
+                    "**Closest passage from the text:**\n\n> "
+                    + " ".join(retrieved_chunks[0].split())
                 )
