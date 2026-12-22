@@ -8,9 +8,10 @@ app = Flask(__name__)
 try:
     from scripts.rag import ask
 except Exception as e:
-    print(f"Error loading RAG module: {e}", file=sys.stderr)
+    init_error = str(e)
+    print(f"Error loading RAG module: {init_error}", file=sys.stderr)
     def ask(query):
-        return f"System initialization error: {e}"
+        return f"System initialization error: {init_error}"
 
 @app.route("/")
 def home():
