@@ -16,8 +16,8 @@ A Retrieval-Augmented Generation (RAG) web application that answers questions ab
 
 * **Backend:** Python, Flask
 * **Vector Database:** FAISS
-* **Embeddings:** Sentence Transformers (`BAAI/bge-small-en-v1.5`)
-* **LLM:** Google Gemini
+* **Embeddings:** `BAAI/bge-small-en-v1.5` (Sentence Transformers to build the index, FastEmbed to answer questions)
+* **LLM:** Google Gemini, with Groq and OpenRouter as fallbacks
 * **Frontend:** HTML, CSS, JavaScript
 
 ---
@@ -89,6 +89,8 @@ Create a `.env` file in the project root:
 
 ```env
 GEMINI_API_KEY=your_gemini_api_key
+GROQ_API_KEY=your_groq_api_key              # optional backup
+OPENROUTER_API_KEY=your_openrouter_api_key  # optional backup
 ```
 
 ---
@@ -107,6 +109,14 @@ http://127.0.0.1:5000
 
 ---
 
+
+## ▲ Vercel Deployment
+
+1. Import this repository at vercel.com (**Add New → Project**).
+2. Add `GEMINI_API_KEY` under **Environment Variables**.
+3. Click **Deploy**.
+
+---
 
 ## ☁️ AWS EC2 Deployment
 
